@@ -43,8 +43,8 @@ function handleRequest(e, method) {
       // SHEET
       // =========================
 
-      case 'getSheetFolder':
-        result = getSheetFolder();
+      case 'getSheetTotal':
+        result = getSheetTotal();
         break;
 
 
@@ -73,6 +73,22 @@ function handleRequest(e, method) {
 
       case 'getPIFiles':
         result = getPIFiles();
+        break;
+
+      // =========================
+      // UPDATE
+      // =========================
+
+      case 'updateAll':
+        result = updateAll();
+        break;
+
+      case 'checkDriveAndUpdate':
+        result = checkDriveAndUpdate();
+        break;
+
+      case 'backupDataComplete':
+        result = backupDataComplete();
         break;
 
       default:
@@ -116,3 +132,6 @@ function jsonResponse(data) {
     );
 
 }
+
+
+

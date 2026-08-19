@@ -17,6 +17,8 @@ const STATUS_SHEET_SUMMARY =
 const STATUS_SHEET_NOTI =
   '1zKVL94c3vXBfFQ2HWyzDIYdj2h2Qd5qfV9-sElM23m4';
 
+const DATA_COMPLETE = '1fyhVYmOiJQO62YNtBXGfkQXLs8loleg7';
+
 const SKIP_DAYS = 15;
 
 
