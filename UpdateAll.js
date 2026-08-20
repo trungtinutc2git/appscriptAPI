@@ -19,7 +19,7 @@ function checkDriveAndUpdate() {
     return {
       success: true,
       changed: false,
-      message: 'Đã tạo page token ban đầu. Lần chạy đầu chưa kiểm tra updateAll().'
+      // message: 'Đã tạo page token ban đầu. Lần chạy đầu chưa kiểm tra updateAll().'
     };
   }
 
@@ -40,7 +40,7 @@ function checkDriveAndUpdate() {
     return {
       success: true,
       changed: false,
-      message: 'Không có CREATE mới trong DATA_GOC, đã dừng để tiết kiệm quota.',
+      // message: 'Không có CREATE mới trong DATA_GOC, đã dừng để tiết kiệm quota.',
       totalChanges: changeScan.totalChanges,
       affectedOrders: []
     };
@@ -53,7 +53,7 @@ function checkDriveAndUpdate() {
   return {
     success: true,
     changed: true,
-    message: 'Phát hiện CREATE mới trong DATA_GOC, đã chạy updateId().',
+    // message: 'Phát hiện CREATE mới trong DATA_GOC, đã chạy updateId().',
     totalChanges: changeScan.totalChanges,
     affectedOrders: changeScan.affectedOrderCodes,
     updateResult: updateResult
@@ -145,7 +145,7 @@ function updateAll() {
   Logger.log('STATUS_SHEET: ' + statusSheet.getName());
   Logger.log('========================================');
 
-  const sortedDocs = [...REQUIRED_DOCS].sort(function(a, b) {
+  const sortedDocs = [...REQUIRED_DOCS].sort(function (a, b) {
     return String(b).length - String(a).length;
   });
 
@@ -164,14 +164,18 @@ function updateAll() {
   const sheetData = buildStatusRows_(orderMap, dataCodeRoot);
   Logger.log('buildStatusRows_() xong, số dòng sheet: ' + sheetData.length);
 
-  writeStatusSheet_(statusSheet, sheetData);
+  writeStatusSheet_(
+    statusSheet,
+    sheetData,
+    false
+  );
   Logger.log('Đã ghi xong STATUS SHEET');
   syncNotificationSheet_(orderMap, sheetData);
   Logger.log('Đã sync xong NOTIFICATION SHEET');
 
   const result = {
     success: true,
-    message: 'Đã đồng bộ DATA_GOC → DATA_CODE → STATUS SHEET → NOTIFICATION SHEET',
+    // message: 'Đã đồng bộ DATA_GOC → DATA_CODE → STATUS SHEET → NOTIFICATION SHEET',
     totalSourceFiles: copyStats.totalSourceFiles,
     copiedFiles: copyStats.copiedFiles,
     updatedFiles: copyStats.updatedFiles,
@@ -200,7 +204,7 @@ function updateId(orderCodes) {
   Logger.log('Số order cần sync: ' + Object.keys(targetSet).length);
   Logger.log('========================================');
 
-  const sortedDocs = [...REQUIRED_DOCS].sort(function(a, b) {
+  const sortedDocs = [...REQUIRED_DOCS].sort(function (a, b) {
     return String(b).length - String(a).length;
   });
 
@@ -215,12 +219,16 @@ function updateId(orderCodes) {
   const sheetData = buildStatusRows_(orderMap, dataCodeRoot);
 
   Logger.log('updateId() build xong, order=' + Object.keys(orderMap).length);
-  writeStatusSheet_(statusSheet, sheetData);
+  writeStatusSheet_(
+    statusSheet,
+    sheetData,
+    true
+  );
   syncNotificationSheet_(orderMap, sheetData);
 
   return {
     success: true,
-    message: 'Đã đồng bộ theo orderCode phát sinh CREATE mới',
+    // message: 'Đã đồng bộ theo orderCode phát sinh CREATE mới',
     totalSourceFiles: copyStats.totalSourceFiles,
     copiedFiles: copyStats.copiedFiles,
     updatedFiles: copyStats.updatedFiles,
@@ -242,7 +250,7 @@ function backupDataComplete() {
   if (data.length <= 1) {
     return {
       success: true,
-      message: 'STATUS SHEET chưa có dữ liệu để backup.',
+      // message: 'STATUS SHEET chưa có dữ liệu để backup.',
       movedOrders: 0
     };
   }
@@ -256,7 +264,7 @@ function backupDataComplete() {
   if (folderIndex === -1 || statusIndex === -1 || timeIndex === -1) {
     return {
       success: false,
-      message: 'Thiếu cột foldername/status/time_update trong STATUS SHEET'
+      // message: 'Thiếu cột foldername/status/time_update trong STATUS SHEET'
     };
   }
 
@@ -299,7 +307,7 @@ function backupDataComplete() {
 
   return {
     success: true,
-    message: 'Đã backup các đơn status=1 sang DATA_COMPLETE.',
+    // message: 'Đã backup các đơn status=1 sang DATA_COMPLETE.',
     movedOrders: movedOrders
   };
 }
@@ -369,10 +377,16 @@ function buildOrderMapFromSource_(sourceRoot, dataCodeRoot, sortedDocs, copyStat
 }
 
 
-function writeStatusSheet_(sheet, sheetData) {
-  Logger.log('Ghi STATUS SHEET, số dòng dữ liệu: ' + sheetData.length);
-  sheet.clearContents();
-  sheet.getRange(1, 1, 1, 7).setValues([[
+function writeStatusSheet_(sheet, sheetData, replaceOnly) {
+
+  Logger.log(
+    'Ghi STATUS SHEET | rows=' +
+    sheetData.length +
+    ' | replaceOnly=' +
+    replaceOnly
+  );
+
+  const headers = [
     'foldername',
     'folder url',
     'requist_docs',
@@ -380,12 +394,201 @@ function writeStatusSheet_(sheet, sheetData) {
     'mis_docs',
     'status',
     'time_update'
-  ]]);
+  ];
 
-  if (sheetData.length > 0) {
-    sheet.getRange(2, 1, sheetData.length, 7).setValues(sheetData);
-    sheet.getRange(2, 7, sheetData.length, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+
+  /************************************************************
+   * UPDATE ALL
+   *
+   * replaceOnly = false
+   *
+   * Ghi lại toàn bộ Total
+   ************************************************************/
+
+  if (!replaceOnly) {
+
+    sheet.clearContents();
+
+    sheet.getRange(1, 1, 1, headers.length)
+      .setValues([headers]);
+
+    if (sheetData.length > 0) {
+
+      sheet.getRange(
+        2,
+        1,
+        sheetData.length,
+        headers.length
+      ).setValues(sheetData);
+
+      sheet.getRange(
+        2,
+        7,
+        sheetData.length,
+        1
+      ).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    }
+
+    return;
   }
+
+
+  /************************************************************
+   * UPDATE ID
+   *
+   * replaceOnly = true
+   *
+   * Chỉ update order thay đổi
+   * Không xóa order cũ
+   ************************************************************/
+
+  const lastRow = sheet.getLastRow();
+
+
+  // Sheet chưa có dữ liệu
+  if (lastRow === 0) {
+
+    sheet.getRange(1, 1, 1, headers.length)
+      .setValues([headers]);
+
+    if (sheetData.length > 0) {
+
+      sheet.getRange(
+        2,
+        1,
+        sheetData.length,
+        headers.length
+      ).setValues(sheetData);
+
+      sheet.getRange(
+        2,
+        7,
+        sheetData.length,
+        1
+      ).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    }
+
+    return;
+  }
+
+
+  /************************************************************
+   * ĐỌC TOTAL HIỆN TẠI
+   ************************************************************/
+
+  const currentData = sheet
+    .getRange(
+      1,
+      1,
+      lastRow,
+      headers.length
+    )
+    .getValues();
+
+
+  /************************************************************
+   * TẠO MAP ORDER CODE
+   *
+   * ORDER_CODE -> INDEX DÒNG
+   ************************************************************/
+
+  const rowMap = {};
+
+  for (let i = 1; i < currentData.length; i++) {
+
+    const orderCode = String(
+      currentData[i][0] || ''
+    )
+      .trim()
+      .toUpperCase();
+
+    if (orderCode) {
+      rowMap[orderCode] = i;
+    }
+  }
+
+
+  /************************************************************
+   * MERGE DATA MỚI
+   ************************************************************/
+
+  for (let i = 0; i < sheetData.length; i++) {
+
+    const newRow = sheetData[i];
+
+    const orderCode = String(
+      newRow[0] || ''
+    )
+      .trim()
+      .toUpperCase();
+
+    if (!orderCode) {
+      continue;
+    }
+
+
+    // Order đã tồn tại
+    if (rowMap.hasOwnProperty(orderCode)) {
+
+      const rowIndex = rowMap[orderCode];
+
+      currentData[rowIndex] = newRow;
+
+      Logger.log(
+        'UPDATE Total: ' +
+        orderCode +
+        ' | row=' +
+        (rowIndex + 1)
+      );
+
+    }
+
+    // Order mới
+    else {
+
+      currentData.push(newRow);
+
+      Logger.log(
+        'INSERT Total: ' +
+        orderCode
+      );
+    }
+  }
+
+
+  /************************************************************
+   * GHI LẠI TOTAL SAU KHI MERGE
+   *
+   * KHÔNG clearContents()
+   ************************************************************/
+
+  sheet
+    .getRange(
+      1,
+      1,
+      currentData.length,
+      headers.length
+    )
+    .setValues(currentData);
+
+
+  if (currentData.length > 1) {
+
+    sheet
+      .getRange(
+        2,
+        7,
+        currentData.length - 1,
+        1
+      )
+      .setNumberFormat('dd/MM/yyyy HH:mm:ss');
+  }
+
+
+  Logger.log(
+    'Đã merge STATUS SHEET | tổng order=' +
+    (currentData.length - 1)
+  );
 }
 
 
@@ -397,7 +600,7 @@ function buildStatusRows_(orderMap, dataCodeRoot) {
   for (let i = 0; i < orderCodes.length; i++) {
     const orderCode = orderCodes[i];
     const orderData = orderMap[orderCode];
-    const missingDocs = REQUIRED_DOCS.filter(function(doc) {
+    const missingDocs = REQUIRED_DOCS.filter(function (doc) {
       return orderData.foundDocs.indexOf(doc) === -1;
     });
     const status = missingDocs.length === 0 ? 1 : 0;
@@ -433,22 +636,29 @@ function syncNotificationSheet_(orderMap, sheetData) {
   const statusIndexMap = buildSheetStatusIndexMap_(sheetData);
   const orderCodes = Object.keys(statusIndexMap).sort();
   const existingRowsByOrder = buildExistingNotificationMap_(currentNoti, notiIndex);
-  const finalRows = [notiHeaders];
-  const usedOrders = {};
+  const mergedRowsByOrder = {};
 
   for (let i = 0; i < orderCodes.length; i++) {
     const orderCode = orderCodes[i];
     const row = createNotificationRowFromOrderMap_(orderCode, orderMap[orderCode], statusIndexMap[orderCode], notiIndex);
     if (row) {
-      finalRows.push(row);
-      usedOrders[orderCode.toUpperCase()] = true;
+      mergedRowsByOrder[orderCode.toUpperCase()] = row;
     }
   }
 
-  Object.keys(existingRowsByOrder).forEach(function(orderCode) {
-    if (!usedOrders[orderCode]) {
-      finalRows.push(existingRowsByOrder[orderCode]);
-    }
+  const finalRows = [notiHeaders];
+  const finalMap = {};
+
+  Object.keys(existingRowsByOrder).forEach(function (orderCode) {
+    finalMap[orderCode] = existingRowsByOrder[orderCode];
+  });
+
+  Object.keys(mergedRowsByOrder).forEach(function (orderCode) {
+    finalMap[orderCode] = mergedRowsByOrder[orderCode];
+  });
+
+  Object.keys(finalMap).sort().forEach(function (orderCode) {
+    finalRows.push(finalMap[orderCode]);
   });
 
   Logger.log('Ghi notification cuối cùng, tổng dòng gồm header: ' + finalRows.length);
@@ -500,7 +710,7 @@ function createNotificationRowFromOrderMap_(orderCode, orderData, sheetRow, noti
 
 function notiHeadersLength_(notiIndex) {
   var maxIndex = -1;
-  Object.keys(notiIndex).forEach(function(key) {
+  Object.keys(notiIndex).forEach(function (key) {
     if (notiIndex[key] > maxIndex) {
       maxIndex = notiIndex[key];
     }
@@ -579,7 +789,7 @@ function buildNotificationFromOrder_(orderCode, foundDocs, sheetRow) {
       status: 0,
       updatedBy: getOwnerFromTraCong_(orderCode),
       missingDocs: '',
-      message: 'Đơn hàng ' + orderCode + ' đã giao hàng thành công'
+      // message: 'Đơn hàng ' + orderCode + ' đã giao hàng thành công'
     };
   }
 
@@ -588,41 +798,27 @@ function buildNotificationFromOrder_(orderCode, foundDocs, sheetRow) {
     foundSet[String(foundDocs[i]).trim().toUpperCase()] = true;
   }
 
-  const highestStageIndex = getHighestStageIndexWithDocs_(foundSet);
-  if (highestStageIndex <= 0) {
-    return null;
-  }
+  for (let i = 0; i < STAGES.length - 1; i++) {
+    const stage = STAGES[i];
+    const missingDocs = getMissingDocsForStage_(foundSet, stage.docs || []);
 
-  const targetStageIndex = highestStageIndex - 1;
-  const stage = STAGES[targetStageIndex];
-  const missingDocs = getMissingDocsForStage_(foundSet, stage.docs || []);
+    if (missingDocs.length === 0) {
+      continue;
+    }
 
-  if (missingDocs.length === 0) {
-    return null;
-  }
-
-  const shortLabel = stage.label || stage.key || 'GIAI_DOAN';
-  return {
-    id: 'BO SUNG CHUNG TU',
-    type: 'THIEU_CHUNG_TU',
-    status: 1,
-    updatedBy: '',
-    missingDocs: missingDocs.join(', '),
-    message: 'Đơn ' + orderCode + ' thiếu ' + missingDocs.join(', ') + ' để chuyển sang giai đoạn kế tiếp: ' + shortLabel
-  };
-}
-
-
-function getHighestStageIndexWithDocs_(foundSet) {
-  for (let i = STAGES.length - 1; i >= 0; i--) {
-    const docs = STAGES[i].docs || [];
-    for (let d = 0; d < docs.length; d++) {
-      if (foundSet[String(docs[d]).trim().toUpperCase()]) {
-        return i;
-      }
+    if (hasLaterStageDoc_(foundSet, i + 1)) {
+      return buildMissingStageNotification_(orderCode, stage, missingDocs);
     }
   }
-  return -1;
+
+  const finalStage = STAGES[STAGES.length - 1];
+  const finalMissingDocs = getMissingDocsForStage_(foundSet, finalStage.docs || []);
+
+  if (finalMissingDocs.length > 0 && arePreviousStagesComplete_(foundSet, STAGES.length - 1)) {
+    return buildMissingStageNotification_(orderCode, finalStage, finalMissingDocs);
+  }
+
+  return null;
 }
 
 
@@ -635,6 +831,35 @@ function getMissingDocsForStage_(foundSet, stageDocs) {
     }
   }
   return missing;
+}
+
+
+function arePreviousStagesComplete_(foundSet, uptoIndex) {
+  for (let i = 0; i < uptoIndex; i++) {
+    const docs = STAGES[i].docs || [];
+    for (let d = 0; d < docs.length; d++) {
+      const doc = String(docs[d]).trim().toUpperCase();
+      if (!foundSet[doc]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+
+function buildMissingStageNotification_(orderCode, stage, missingDocs) {
+  const shortLabel = stage.label || stage.key || 'GIAI_DOAN';
+  const docsText = missingDocs.join(', ');
+
+  return {
+    id: 'BO SUNG CHUNG TU',
+    type: 'THIEU_CHUNG_TU',
+    status: 1,
+    updatedBy: '',
+    missingDocs: docsText,
+    // message: 'Đơn ' + orderCode + ' thiếu ' + docsText + ' để chuyển sang giai đoạn kế tiếp: ' + shortLabel
+  };
 }
 
 
@@ -791,7 +1016,7 @@ function moveAllFilesBetweenFolders_(sourceFolder, targetFolder) {
 
 function buildHeaderIndex_(headers) {
   const index = {};
-  headers.forEach(function(header, i) {
+  headers.forEach(function (header, i) {
     index[String(header).trim().toLowerCase()] = i;
   });
   return index;
@@ -799,7 +1024,7 @@ function buildHeaderIndex_(headers) {
 
 
 function normalizeHeaders_(headers) {
-  return headers.map(function(header) {
+  return headers.map(function (header) {
     return String(header).trim().toLowerCase();
   });
 }
