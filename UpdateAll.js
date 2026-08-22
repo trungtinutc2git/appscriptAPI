@@ -622,89 +622,641 @@ function buildStatusRows_(orderMap, dataCodeRoot) {
 
 
 function syncNotificationSheet_(orderMap, sheetData) {
+
   Logger.log('syncNotificationSheet_ sheetData=' + sheetData.length);
-  const notiSheet = SpreadsheetApp.openById(STATUS_SHEET_NOTI).getSheets()[0];
-  const currentNoti = notiSheet.getDataRange().getValues();
+
+  const notiSheet = SpreadsheetApp
+    .openById(STATUS_SHEET_NOTI)
+    .getSheets()[0];
+
+  const currentNoti = notiSheet
+    .getDataRange()
+    .getValues();
+
   Logger.log('Bắt đầu syncNotificationSheet_()');
-  Logger.log('orderMap rows=' + Object.keys(orderMap).length + ', current noti rows=' + currentNoti.length);
+
+  Logger.log(
+    'orderMap rows=' +
+    Object.keys(orderMap).length +
+    ', current noti rows=' +
+    currentNoti.length
+  );
+
+
+  /************************************************************
+   * HEADER
+   ************************************************************/
 
   const notiHeaders = currentNoti.length > 0
     ? currentNoti[0]
-    : ['id', 'order_code', 'type', 'missing_docs', 'message', 'updated_by', 'status', 'created_at'];
+    : [
+        'id',
+        'order_code',
+        'type',
+        'missing_docs',
+        'message',
+        'updated_by',
+        'status',
+        'created_at'
+      ];
+
 
   const notiIndex = buildHeaderIndex_(notiHeaders);
-  const statusIndexMap = buildSheetStatusIndexMap_(sheetData);
-  const orderCodes = Object.keys(statusIndexMap).sort();
-  const existingRowsByOrder = buildExistingNotificationMap_(currentNoti, notiIndex);
+
+  const statusIndexMap =
+    buildSheetStatusIndexMap_(sheetData);
+
+  const orderCodes =
+    Object.keys(statusIndexMap).sort();
+
+  const existingRowsByOrder =
+    buildExistingNotificationMap_(
+      currentNoti,
+      notiIndex
+    );
+
+
+  /************************************************************
+   * NOTIFICATION MỚI / THAY ĐỔI
+   ************************************************************/
+
   const mergedRowsByOrder = {};
 
+
   for (let i = 0; i < orderCodes.length; i++) {
+
     const orderCode = orderCodes[i];
-    const row = createNotificationRowFromOrderMap_(orderCode, orderMap[orderCode], statusIndexMap[orderCode], notiIndex);
-    if (row) {
-      mergedRowsByOrder[orderCode.toUpperCase()] = row;
+
+    const key = String(orderCode)
+      .trim()
+      .toUpperCase();
+
+
+    /************************************************************
+     * BUILD NOTIFICATION THEO DATA HIỆN TẠI
+     ************************************************************/
+
+    const newRow =
+      createNotificationRowFromOrderMap_(
+        orderCode,
+        orderMap[orderCode],
+        statusIndexMap[orderCode],
+        notiIndex
+      );
+
+
+    // Không có notification mới cho order này
+    if (!newRow) {
+
+      Logger.log(
+        'Không có notification mới cho order: ' +
+        orderCode
+      );
+
+      continue;
     }
+
+
+    /************************************************************
+     * LẤY NOTIFICATION CŨ
+     ************************************************************/
+
+    const oldRow =
+      existingRowsByOrder[key];
+
+
+    /************************************************************
+     * CASE 1: CHƯA TỪNG CÓ NOTIFICATION
+     ************************************************************/
+
+    if (!oldRow) {
+
+      if (notiIndex.created_at !== -1) {
+
+        newRow[notiIndex.created_at] =
+          new Date();
+
+      }
+
+
+      // Notification mới luôn là chưa đọc
+      if (notiIndex.status !== -1) {
+
+        newRow[notiIndex.status] = 0;
+
+      }
+
+
+      mergedRowsByOrder[key] = newRow;
+
+
+      Logger.log(
+        'NOTI MỚI: ' +
+        orderCode +
+        ' | created_at=' +
+        newRow[notiIndex.created_at]
+      );
+
+
+      continue;
+    }
+
+
+    /************************************************************
+     * CASE 2: ĐÃ CÓ NOTIFICATION
+     *
+     * Kiểm tra nội dung có thực sự thay đổi không
+     ************************************************************/
+
+    const isChanged =
+      isNotificationChanged_(
+        oldRow,
+        newRow,
+        notiIndex
+      );
+
+
+    /************************************************************
+     * KHÔNG THAY ĐỔI
+     *
+     * Giữ nguyên toàn bộ row cũ:
+     *
+     * - created_at cũ
+     * - status đã đọc/chưa đọc
+     * - các dữ liệu khác
+     ************************************************************/
+
+    if (!isChanged) {
+
+      mergedRowsByOrder[key] = oldRow;
+
+
+      Logger.log(
+        'NOTI KHÔNG ĐỔI: ' +
+        orderCode +
+        ' | giữ nguyên created_at=' +
+        (
+          notiIndex.created_at !== -1
+            ? oldRow[notiIndex.created_at]
+            : ''
+        )
+      );
+
+
+      continue;
+    }
+
+
+    /************************************************************
+     * CASE 3: NOTIFICATION THAY ĐỔI
+     *
+     * Ví dụ:
+     *
+     * thiếu INV
+     *
+     * =>
+     *
+     * thiếu INV, DO
+     *
+     * Hoặc chuyển stage.
+     ************************************************************/
+
+
+    // Cập nhật thời gian hiện tại
+    if (notiIndex.created_at !== -1) {
+
+      newRow[notiIndex.created_at] =
+        new Date();
+
+    }
+
+
+    // Có notification mới => đánh dấu chưa đọc
+    if (notiIndex.status !== -1) {
+
+      newRow[notiIndex.status] = 0;
+
+    }
+
+
+    mergedRowsByOrder[key] = newRow;
+
+
+    Logger.log(
+      'NOTI THAY ĐỔI: ' +
+      orderCode +
+      ' | reset status=0' +
+      ' | created_at=' +
+      (
+        notiIndex.created_at !== -1
+          ? newRow[notiIndex.created_at]
+          : ''
+      )
+    );
+
   }
 
-  const finalRows = [notiHeaders];
+
+  /************************************************************
+   * MERGE NOTIFICATION CŨ + MỚI
+   ************************************************************/
+
+  const finalRows = [
+    notiHeaders
+  ];
+
   const finalMap = {};
 
-  Object.keys(existingRowsByOrder).forEach(function (orderCode) {
-    finalMap[orderCode] = existingRowsByOrder[orderCode];
+
+  /************************************************************
+   * GIỮ TOÀN BỘ NOTIFICATION CŨ
+   ************************************************************/
+
+  Object.keys(
+    existingRowsByOrder
+  ).forEach(function (orderCode) {
+
+    finalMap[orderCode] =
+      existingRowsByOrder[orderCode];
+
   });
 
-  Object.keys(mergedRowsByOrder).forEach(function (orderCode) {
-    finalMap[orderCode] = mergedRowsByOrder[orderCode];
+
+  /************************************************************
+   * GHI ĐÈ NHỮNG ORDER CÓ THAY ĐỔI / MỚI
+   ************************************************************/
+
+  Object.keys(
+    mergedRowsByOrder
+  ).forEach(function (orderCode) {
+
+    finalMap[orderCode] =
+      mergedRowsByOrder[orderCode];
+
   });
 
-  Object.keys(finalMap).sort().forEach(function (orderCode) {
-    finalRows.push(finalMap[orderCode]);
-  });
 
-  Logger.log('Ghi notification cuối cùng, tổng dòng gồm header: ' + finalRows.length);
+  /************************************************************
+   * BUILD ROW CUỐI
+   ************************************************************/
+
+  Object.keys(finalMap)
+    .sort()
+    .forEach(function (orderCode) {
+
+      finalRows.push(
+        finalMap[orderCode]
+      );
+
+    });
+
+
+  /************************************************************
+   * GHI SHEET
+   ************************************************************/
+
+  Logger.log(
+    'Ghi notification cuối cùng, tổng dòng gồm header: ' +
+    finalRows.length
+  );
+
+
   notiSheet.clearContents();
-  notiSheet.getRange(1, 1, finalRows.length, finalRows[0].length).setValues(finalRows);
+
+
+  notiSheet
+    .getRange(
+      1,
+      1,
+      finalRows.length,
+      finalRows[0].length
+    )
+    .setValues(finalRows);
+
+
+  /************************************************************
+   * FORMAT CREATED_AT
+   ************************************************************/
+
+  if (
+    notiIndex.created_at !== -1 &&
+    finalRows.length > 1
+  ) {
+
+    notiSheet
+      .getRange(
+        2,
+        notiIndex.created_at + 1,
+        finalRows.length - 1,
+        1
+      )
+      .setNumberFormat(
+        'dd/MM/yyyy HH:mm:ss'
+      );
+
+  }
+
+
+  Logger.log(
+    'Đã sync xong notification'
+  );
+
 }
 
 
-function createNotificationRowFromOrderMap_(orderCode, orderData, sheetRow, notiIndex) {
-  const stageResult = buildNotificationFromOrder_(orderCode, orderData.foundDocs, sheetRow);
+// function createNotificationRowFromOrderMap_(orderCode, orderData, sheetRow, notiIndex) {
+//   const stageResult = buildNotificationFromOrder_(orderCode, orderData.foundDocs, sheetRow);
+
+//   if (!stageResult) {
+//     Logger.log('Bỏ qua notification vì không xác định được stage cho order: ' + orderCode);
+//     return null;
+//   }
+
+//   const row = new Array(notiHeadersLength_(notiIndex)).fill('');
+//   const updatedAt = orderData.latestUpdate || new Date();
+
+//   if (notiIndex.id !== -1) {
+//     row[notiIndex.id] = stageResult.id;
+//   }
+//   if (notiIndex.order_code !== -1) {
+//     row[notiIndex.order_code] = orderCode;
+//   }
+//   if (notiIndex.type !== -1) {
+//     row[notiIndex.type] = stageResult.type;
+//   }
+//   if (notiIndex.missing_docs !== -1) {
+//     row[notiIndex.missing_docs] = stageResult.missingDocs;
+//   }
+//   if (notiIndex.message !== -1) {
+//     row[notiIndex.message] = stageResult.message;
+//   }
+//   if (notiIndex.updated_by !== -1) {
+//     row[notiIndex.updated_by] = stageResult.updatedBy;
+//   }
+//   if (notiIndex.status !== -1) {
+//     row[notiIndex.status] = stageResult.status;
+//   }
+//   if (notiIndex.created_at !== -1) {
+//     row[notiIndex.created_at] = updatedAt;
+//   }
+
+//   Logger.log('Notification mới | order=' + orderCode + ' | type=' + stageResult.type + ' | message=' + stageResult.message);
+//   return row;
+// }
+function createNotificationRowFromOrderMap_(
+  orderCode,
+  orderData,
+  sheetRow,
+  notiIndex
+) {
+
+  const stageResult =
+    buildNotificationFromOrder_(
+      orderCode,
+      orderData.foundDocs,
+      sheetRow
+    );
+
+
+  /************************************************************
+   * KHÔNG XÁC ĐỊNH ĐƯỢC NOTIFICATION
+   ************************************************************/
 
   if (!stageResult) {
-    Logger.log('Bỏ qua notification vì không xác định được stage cho order: ' + orderCode);
+
+    Logger.log(
+      'Bỏ qua notification vì không xác định được stage cho order: ' +
+      orderCode
+    );
+
     return null;
+
   }
 
-  const row = new Array(notiHeadersLength_(notiIndex)).fill('');
-  const updatedAt = orderData.latestUpdate || new Date();
+
+  /************************************************************
+   * TẠO ROW
+   ************************************************************/
+
+  const row = new Array(
+    notiHeadersLength_(notiIndex)
+  ).fill('');
+
+
+  /************************************************************
+   * ID
+   ************************************************************/
 
   if (notiIndex.id !== -1) {
-    row[notiIndex.id] = stageResult.id;
-  }
-  if (notiIndex.order_code !== -1) {
-    row[notiIndex.order_code] = orderCode;
-  }
-  if (notiIndex.type !== -1) {
-    row[notiIndex.type] = stageResult.type;
-  }
-  if (notiIndex.missing_docs !== -1) {
-    row[notiIndex.missing_docs] = stageResult.missingDocs;
-  }
-  if (notiIndex.message !== -1) {
-    row[notiIndex.message] = stageResult.message;
-  }
-  if (notiIndex.updated_by !== -1) {
-    row[notiIndex.updated_by] = stageResult.updatedBy;
-  }
-  if (notiIndex.status !== -1) {
-    row[notiIndex.status] = stageResult.status;
-  }
-  if (notiIndex.created_at !== -1) {
-    row[notiIndex.created_at] = updatedAt;
+
+    row[notiIndex.id] =
+      stageResult.id;
+
   }
 
-  Logger.log('Notification mới | order=' + orderCode + ' | type=' + stageResult.type + ' | message=' + stageResult.message);
+
+  /************************************************************
+   * ORDER CODE
+   ************************************************************/
+
+  if (notiIndex.order_code !== -1) {
+
+    row[notiIndex.order_code] =
+      orderCode;
+
+  }
+
+
+  /************************************************************
+   * TYPE
+   ************************************************************/
+
+  if (notiIndex.type !== -1) {
+
+    row[notiIndex.type] =
+      stageResult.type;
+
+  }
+
+
+  /************************************************************
+   * MISSING DOCS
+   ************************************************************/
+
+  if (notiIndex.missing_docs !== -1) {
+
+    row[notiIndex.missing_docs] =
+      stageResult.missingDocs;
+
+  }
+
+
+  /************************************************************
+   * MESSAGE
+   ************************************************************/
+
+  if (notiIndex.message !== -1) {
+
+    row[notiIndex.message] =
+      stageResult.message || '';
+
+  }
+
+
+  /************************************************************
+   * UPDATED BY
+   ************************************************************/
+
+  if (notiIndex.updated_by !== -1) {
+
+    row[notiIndex.updated_by] =
+      stageResult.updatedBy;
+
+  }
+
+
+  /************************************************************
+   * STATUS
+   *
+   * Notification mới mặc định chưa đọc
+   ************************************************************/
+
+  if (notiIndex.status !== -1) {
+
+    row[notiIndex.status] = 0;
+
+  }
+
+
+  /************************************************************
+   * KHÔNG SET created_at Ở ĐÂY
+   *
+   * syncNotificationSheet_()
+   * sẽ quyết định:
+   *
+   * - notification mới       => new Date()
+   * - notification thay đổi  => new Date()
+   * - notification không đổi => giữ ngày cũ
+   ************************************************************/
+
+
+  Logger.log(
+    'Build notification' +
+    ' | order=' +
+    orderCode +
+    ' | type=' +
+    stageResult.type +
+    ' | missing=' +
+    stageResult.missingDocs
+  );
+
+
   return row;
+
+}
+
+function isNotificationChanged_(
+  oldRow,
+  newRow,
+  notiIndex
+) {
+
+  /************************************************************
+   * CHỈ SO SÁNH NỘI DUNG NOTIFICATION
+   *
+   * TUYỆT ĐỐI KHÔNG SO SÁNH:
+   *
+   * status
+   * created_at
+   *
+   * Vì:
+   *
+   * status = trạng thái đọc/chưa đọc
+   * created_at = thời điểm notification thay đổi
+   ************************************************************/
+
+  const fields = [
+    'id',
+    'type',
+    'missing_docs',
+    'message',
+    'updated_by'
+  ];
+
+
+  for (let i = 0; i < fields.length; i++) {
+
+    const field = fields[i];
+
+    const index =
+      notiIndex[field];
+
+
+    /************************************************************
+     * HEADER KHÔNG TỒN TẠI
+     ************************************************************/
+
+    if (
+      index === undefined ||
+      index === -1
+    ) {
+
+      continue;
+
+    }
+
+
+    /************************************************************
+     * VALUE CŨ
+     ************************************************************/
+
+    const oldValue =
+      String(
+        oldRow[index] ?? ''
+      )
+        .trim();
+
+
+    /************************************************************
+     * VALUE MỚI
+     ************************************************************/
+
+    const newValue =
+      String(
+        newRow[index] ?? ''
+      )
+        .trim();
+
+
+    /************************************************************
+     * CÓ THAY ĐỔI
+     ************************************************************/
+
+    if (oldValue !== newValue) {
+
+      Logger.log(
+        'Notification thay đổi field=' +
+        field +
+        ' | old=[' +
+        oldValue +
+        '] | new=[' +
+        newValue +
+        ']'
+      );
+
+      return true;
+
+    }
+
+  }
+
+
+  /************************************************************
+   * KHÔNG CÓ FIELD NÀO THAY ĐỔI
+   ************************************************************/
+
+  return false;
+
 }
 
 
@@ -855,7 +1407,7 @@ function buildMissingStageNotification_(orderCode, stage, missingDocs) {
   return {
     id: 'BO SUNG CHUNG TU',
     type: 'THIEU_CHUNG_TU',
-    status: 1,
+    status: 0,
     updatedBy: '',
     missingDocs: docsText,
     // message: 'Đơn ' + orderCode + ' thiếu ' + docsText + ' để chuyển sang giai đoạn kế tiếp: ' + shortLabel
@@ -1036,4 +1588,63 @@ function getFolderUrlByName_(rootFolder, folderName) {
     return folders.next().getUrl();
   }
   return '';
+}
+
+
+/************************************************************
+ * UPDATE STATUS 0 -> 1
+ ************************************************************/
+function updateStatusNotification() {
+
+  try {
+
+    const ss = SpreadsheetApp.openById(STATUS_SHEET_NOTI);
+    const sheet = ss.getSheets()[0];
+
+    const data = sheet.getDataRange().getValues();
+
+    if (data.length <= 1) {
+      return {
+        success: true,
+        updatedRows: 0
+      };
+    }
+
+    const headers = data[0];
+
+    const statusIndex = headers.findIndex(h =>
+      String(h).trim().toLowerCase() === "status"
+    );
+
+    if (statusIndex === -1) {
+      throw new Error("Không tìm thấy cột Status");
+    }
+
+    let updated = 0;
+
+    for (let i = 1; i < data.length; i++) {
+
+      if (String(data[i][statusIndex]) === "0") {
+        data[i][statusIndex] = 1;
+        updated++;
+      }
+
+    }
+
+    sheet.getRange(1, 1, data.length, data[0].length).setValues(data);
+
+    return {
+      success: true,
+      updatedRows: updated
+    };
+
+  } catch (error) {
+
+    return {
+      success: false,
+      message: error.message
+    };
+
+  }
+
 }
