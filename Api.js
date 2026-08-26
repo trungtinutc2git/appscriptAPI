@@ -44,7 +44,7 @@ function handleRequest(e, method) {
       // =========================
 
       case 'getSheetTotal':
-        result = getSheetTotal();
+        result = getSheetFolder();
         break;
 
 
@@ -62,33 +62,26 @@ function handleRequest(e, method) {
       // FOLDER
       // =========================
 
-      case 'getFolderRoot':
-        result = getFolderRoot();
+      case 'getFolderById':
+        result = getFolderDataById(e.parameter.folderId || e.parameter.id);
         break;
 
-      case 'getFolderCode':
-        result = getFolderCode();
+      case 'getArchivedDocuments':
+        result = getArchivedDocuments(
+          e.parameter.orderCode || e.parameter.order_code
+        );
         break;
 
-
-      case 'getPIFiles':
-        result = getPIFiles();
+      case 'checkDocumentsAndSaveStatus':
+        result = checkDocumentsAndSaveStatus();
         break;
 
-      // =========================
-      // UPDATE
-      // =========================
-
-      case 'updateAll':
-        result = updateAll();
+      case 'updateNotifications':
+        result = updateNotifications();
         break;
 
-      case 'checkDriveAndUpdate':
-        result = checkDriveAndUpdate();
-        break;
-
-      case 'backupDataComplete':
-        result = backupDataComplete();
+      case 'moveCompletedOrder':
+        result = moveCompletedOrder(e.parameter.orderCode || e.parameter.order_code);
         break;
 
       default:

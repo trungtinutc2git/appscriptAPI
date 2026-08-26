@@ -5,8 +5,6 @@
 const SOURCE_ROOT_ID =
   '1crv9Z_mDqENNymY446Sv9i1shGZHoqDz';
 
-const DATA_CODE_ID =
-  '11M7gfDgQPvKwY9ZEGdWKSAnqB77yZw1N';
 
 const STATUS_SHEET_FOLDER =
   '1TXXY0_Al3vBBFEs8F-kicB-whu89XB8R';
@@ -19,7 +17,6 @@ const STATUS_SHEET_NOTI =
 
 const DATA_COMPLETE = '1fyhVYmOiJQO62YNtBXGfkQXLs8loleg7';
 
-const SKIP_DAYS = 15;
 
 
 /************************************************************
@@ -30,6 +27,7 @@ const REQUIRED_DOCS = [
   'PI',
   'INV',
   'BL',
+  'AN',
   'PKL',
   'CO',
   'HC',

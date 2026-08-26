@@ -86,7 +86,6 @@ function getFolderCode() {
   return getFolderDataById(
     DATA_CODE_ID
   );
-
 }
 
 
@@ -212,4 +211,64 @@ function getPIFiles() {
 
   }
 
+}
+
+
+/**
+ * Lấy toàn bộ chứng từ của một order đã được lưu trữ trong DATA_COMPLETE.
+ */
+function getArchivedDocuments(orderCode) {
+  try {
+    const code = String(orderCode || '').trim().toUpperCase();
+    if (!code) {
+      return {
+        success: false,
+        message: 'Thiếu orderCode'
+      };
+    }
+
+    const completeRoot = DriveApp.getFolderById(DATA_COMPLETE);
+    const folders = completeRoot.getFoldersByName(code);
+
+    if (!folders.hasNext()) {
+      return {
+        success: false,
+        archived: false,
+        orderCode: code,
+        message: 'Không tìm thấy hồ sơ lưu trữ của order'
+      };
+    }
+
+    const folder = folders.next();
+    const files = folder.getFiles();
+    const result = [];
+
+    while (files.hasNext()) {
+      const file = files.next();
+      result.push({
+        fileId: file.getId(),
+        fileName: file.getName(),
+        fileUrl: file.getUrl(),
+        mimeType: file.getMimeType(),
+        createdTime: file.getDateCreated(),
+        updatedTime: file.getLastUpdated()
+      });
+    }
+
+    return {
+      success: true,
+      archived: true,
+      orderCode: code,
+      folderId: folder.getId(),
+      folderName: folder.getName(),
+      folderUrl: folder.getUrl(),
+      totalFiles: result.length,
+      files: result
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: error.message
+    };
+  }
 }
