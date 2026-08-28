@@ -63,6 +63,18 @@ function handleRequest(e, method) {
         result = getSheetSummary();
         break;
 
+      case 'editSummary':
+        result = editSummary(e);
+        break;
+
+      case 'editSummarySheet':
+        result = editSummarySheet(e);
+        break;
+
+      case 'editSummaryAll':
+        result = editSummaryAll(e);
+        break;
+
 
       case 'getSheetNoti':
         result = getSheetNoti();
