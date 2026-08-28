@@ -16,11 +16,22 @@ function handleRequest(e, method) {
 
   try {
 
+    let body = {};
+    if (e && e.postData && e.postData.contents) {
+      try {
+        body = JSON.parse(e.postData.contents);
+      } catch (error) {
+        body = {};
+      }
+    }
+
     const action =
       e &&
       e.parameter &&
       e.parameter.action
         ? String(e.parameter.action).trim()
+        : body.action
+          ? String(body.action).trim()
         : '';
 
 
@@ -74,6 +85,14 @@ function handleRequest(e, method) {
 
       case 'checkDocumentsAndSaveStatus':
         result = checkDocumentsAndSaveStatus();
+        break;
+
+      case 'updateAll':
+        result = updateAll();
+        break;
+
+      case 'uploadDocument':
+        result = uploadDocument(e);
         break;
 
       case 'updateNotifications':
