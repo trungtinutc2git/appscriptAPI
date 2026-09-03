@@ -93,6 +93,10 @@ function handleRequest(e, method) {
         result = checkDocumentsAndSaveStatus();
         break;
 
+      case 'updateDataGoc':
+        result = updateDataGoc();
+        break;
+
       case 'updateNotifications':
         result = updateNotifications();
         break;
