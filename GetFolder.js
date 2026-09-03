@@ -86,6 +86,7 @@ function getFolderCode() {
   return getFolderDataById(
     DATA_CODE_ID
   );
+
 }
 
 
@@ -214,9 +215,6 @@ function getPIFiles() {
 }
 
 
-/**
- * Lấy toàn bộ chứng từ của một order đã được lưu trữ trong DATA_COMPLETE.
- */
 function getArchivedDocuments(orderCode) {
   try {
     const code = String(orderCode || '').trim().toUpperCase();
@@ -271,4 +269,8 @@ function getArchivedDocuments(orderCode) {
       message: error.message
     };
   }
+}
+
+function testgetArchivedDocuments() {
+  return getArchivedDocuments('VTF008');
 }

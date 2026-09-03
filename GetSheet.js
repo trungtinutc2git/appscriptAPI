@@ -1,38 +1,141 @@
-/************************************************************
- * GET SHEET DATA BY ID
+  /************************************************************
+ * GET SHEET DATA BY ID + SHEET NAME
  ************************************************************/
 
-function getSheetDataById(sheetId) {
+function getSheetDataById(sheetId, sheetName) {
 
   try {
 
-    const ss =
-      SpreadsheetApp.openById(sheetId);
+    /************************************************************
+     * OPEN SPREADSHEET
+     ************************************************************/
 
-    const sheet =
-      ss.getSheets()[0];
+    const ss = SpreadsheetApp.openById(sheetId);
 
-    const data =
-      sheet.getDataRange().getValues();
+    let sheet;
 
 
-    if (data.length === 0) {
+    /************************************************************
+     * GET SHEET
+     *
+     * Nếu có truyền sheetName
+     * -> lấy đúng tab theo tên
+     *
+     * Nếu không truyền sheetName
+     * -> mặc định lấy tab đầu tiên
+     ************************************************************/
 
-      return {
-        success: true,
-        sheetId: sheetId,
-        spreadsheetName: ss.getName(),
-        sheetName: sheet.getName(),
-        totalRows: 0,
-        totalColumns: 0,
-        headers: [],
-        data: []
-      };
+    if (sheetName) {
+
+      sheet = ss.getSheetByName(sheetName);
+
+      if (!sheet) {
+        throw new Error(
+          'Không tìm thấy trang tính "' +
+          sheetName +
+          '" trong file "' +
+          ss.getName() +
+          '"'
+        );
+      }
+
+    } else {
+
+      sheet = ss.getSheets()[0];
 
     }
 
 
+    /************************************************************
+     * GET DATA
+     ************************************************************/
+
+    const data = sheet.getDataRange().getValues();
+
+
+    Logger.log('========================================');
+    Logger.log('GET SHEET DATA BY ID');
+    Logger.log('========================================');
+
+    Logger.log('Spreadsheet ID: ' + sheetId);
+    Logger.log('Spreadsheet: ' + ss.getName());
+    Logger.log('Sheet: ' + sheet.getName());
+    Logger.log('Raw data rows: ' + data.length);
+
+
+    /************************************************************
+     * SHEET EMPTY
+     ************************************************************/
+
+    if (
+      data.length === 0 ||
+      (
+        data.length === 1 &&
+        data[0].every(function(cell) {
+          return cell === '';
+        })
+      )
+    ) {
+
+      const output = {
+
+        success: true,
+
+        sheetId: sheetId,
+
+        spreadsheetName: ss.getName(),
+
+        sheetName: sheet.getName(),
+
+        totalRows: 0,
+
+        totalColumns: 0,
+
+        headers: [],
+
+        data: []
+
+      };
+
+
+      Logger.log('SHEET KHÔNG CÓ DỮ LIỆU');
+
+      Logger.log('OUTPUT:');
+
+      Logger.log(
+        JSON.stringify(
+          output,
+          null,
+          2
+        )
+      );
+
+      Logger.log('========================================');
+
+
+      return output;
+
+    }
+
+
+    /************************************************************
+     * GET HEADER
+     ************************************************************/
+
     const headers = data[0];
+
+
+    Logger.log('Headers:');
+
+    Logger.log(
+      JSON.stringify(headers)
+    );
+
+
+    /************************************************************
+     * GET ROW DATA
+     ************************************************************/
+
     const result = [];
 
 
@@ -53,22 +156,110 @@ function getSheetDataById(sheetId) {
     }
 
 
-    return {
+    /************************************************************
+     * CREATE OUTPUT
+     ************************************************************/
+
+    const output = {
+
       success: true,
+
       sheetId: sheetId,
-      spreadsheetName: ss.getName(),
-      sheetName: sheet.getName(),
-      totalRows: result.length,
-      totalColumns: headers.length,
-      headers: headers,
-      data: result
+
+      spreadsheetName:
+        ss.getName(),
+
+      sheetName:
+        sheet.getName(),
+
+      totalRows:
+        result.length,
+
+      totalColumns:
+        headers.length,
+
+      headers:
+        headers,
+
+      data:
+        result
+
     };
+
+
+    /************************************************************
+     * LOG OUTPUT
+     ************************************************************/
+
+    Logger.log('----------------------------------------');
+
+    Logger.log(
+      'Total Rows: ' +
+      result.length
+    );
+
+    Logger.log(
+      'Total Columns: ' +
+      headers.length
+    );
+
+
+    Logger.log('DATA TỪ SHEET:');
+
+
+    result.forEach(function(row, index) {
+
+      Logger.log(
+        'Row ' +
+        (index + 2) +
+        ': ' +
+        JSON.stringify(row)
+      );
+
+    });
+
+
+    Logger.log('----------------------------------------');
+
+    Logger.log('OUTPUT OBJECT:');
+
+
+    Logger.log(
+      JSON.stringify(
+        output,
+        null,
+        2
+      )
+    );
+
+
+    Logger.log('========================================');
+
+
+    return output;
+
 
   } catch (error) {
 
+    Logger.log('========================================');
+    Logger.log('ERROR getSheetDataById');
+    Logger.log('Spreadsheet ID: ' + sheetId);
+    Logger.log('Sheet Name: ' + sheetName);
+    Logger.log('Error: ' + error.message);
+    Logger.log('Stack: ' + error.stack);
+    Logger.log('========================================');
+
+
     return {
+
       success: false,
+
+      sheetId: sheetId,
+
+      sheetName: sheetName || null,
+
       message: error.message
+
     };
 
   }
@@ -80,7 +271,7 @@ function getSheetDataById(sheetId) {
  * GET TOTAL
  ************************************************************/
 
-function getSheetFolder() {
+function getSheetTotal() {
 
   return getSheetDataById(
     STATUS_SHEET_FOLDER
@@ -91,12 +282,25 @@ function getSheetFolder() {
 
 /************************************************************
  * GET SUMMARY
+ *
+ * STATUS_SHEET_SUMMARY có nhiều tab
+ * nên chỉ định tên tab cần lấy
  ************************************************************/
 
 function getSheetSummary() {
 
   return getSheetDataById(
-    STATUS_SHEET_SUMMARY
+    STATUS_SHEET_SUMMARY,
+    'XNK'
+  );
+
+}
+
+function getSheetReturnItem() {
+
+  return getSheetDataById(
+    STATUS_SHEET_SUMMARY,
+    'HẠ RỖNG'
   );
 
 }
@@ -110,6 +314,19 @@ function getSheetNoti() {
 
   return getSheetDataById(
     STATUS_SHEET_NOTI
+  );
+
+}
+
+
+/************************************************************
+ * GET SELL
+ ************************************************************/
+
+function getSheetSell() {
+
+  return getSheetDataById(
+    STATUS_SHEET_BAN_HANG
   );
 
 }

@@ -27,12 +27,12 @@ function handleRequest(e, method) {
 
     const action =
       e &&
-      e.parameter &&
-      e.parameter.action
+        e.parameter &&
+        e.parameter.action
         ? String(e.parameter.action).trim()
         : body.action
           ? String(body.action).trim()
-        : '';
+          : '';
 
 
     if (!action) {
@@ -55,7 +55,7 @@ function handleRequest(e, method) {
       // =========================
 
       case 'getSheetTotal':
-        result = getSheetFolder();
+        result = getSheetTotal();
         break;
 
 
@@ -63,21 +63,21 @@ function handleRequest(e, method) {
         result = getSheetSummary();
         break;
 
-      case 'editSummary':
-        result = editSummary(e);
-        break;
-
-      case 'editSummarySheet':
-        result = editSummarySheet(e);
-        break;
-
-      case 'editSummaryAll':
-        result = editSummaryAll(e);
+      case 'getSheetReturnItem':
+        result = getSheetReturnItem();
         break;
 
 
       case 'getSheetNoti':
         result = getSheetNoti();
+        break;
+
+      case 'editSummary':
+        result = editSummary(e);
+        break;
+
+      case 'editReturnItem':
+        result = editReturnItem(e);
         break;
 
 
@@ -89,22 +89,8 @@ function handleRequest(e, method) {
         result = getFolderDataById(e.parameter.folderId || e.parameter.id);
         break;
 
-      case 'getArchivedDocuments':
-        result = getArchivedDocuments(
-          e.parameter.orderCode || e.parameter.order_code
-        );
-        break;
-
       case 'checkDocumentsAndSaveStatus':
         result = checkDocumentsAndSaveStatus();
-        break;
-
-      case 'updateAll':
-        result = updateAll();
-        break;
-
-      case 'uploadDocument':
-        result = uploadDocument(e);
         break;
 
       case 'updateNotifications':
@@ -113,6 +99,25 @@ function handleRequest(e, method) {
 
       case 'moveCompletedOrder':
         result = moveCompletedOrder(e.parameter.orderCode || e.parameter.order_code);
+        break;
+
+      case 'testMoveCompletedOrder':
+        result = testMoveCompletedOrder();
+        break;
+
+      case 'uploadDocument':
+        result = uploadDocument(e);
+        break;
+
+
+      case 'getArchivedDocuments':
+        result = getArchivedDocuments(
+          e.parameter.orderCode || e.parameter.order_code
+        );
+        break;
+
+      case 'testgetArchivedDocuments':
+        result = testMoveCompletedOrder();
         break;
 
       default:

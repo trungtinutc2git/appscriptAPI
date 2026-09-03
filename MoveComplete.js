@@ -1,4 +1,6 @@
-
+function testMoveCompletedOrder() {
+  return moveCompletedOrder('VTF008');
+}
 function moveCompletedOrder(orderCode) {
   const code = String(orderCode || '').trim().toUpperCase();
   if (!code) {
