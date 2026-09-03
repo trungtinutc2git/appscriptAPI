@@ -1,139 +1,32 @@
-# Google Apps Script – Quản lý chứng từ XNK
+# Tài liệu hoạt động Apps Script
 
-Tài liệu này mô tả các hàm và API trong project. Hệ thống dùng Google Drive làm nơi lưu chứng từ, Google Sheets làm nơi lưu trạng thái/summary/notification và Apps Script Web App làm API cho Frontend/Backend.
-
-## 1. Cấu hình
-
-Các hằng số nằm trong `Config.js`:
-
-| Hằng số | Chức năng |
-|---|---|
-| `SOURCE_ROOT_ID` | Folder gốc chứa các folder chứng từ đang xử lý |
-| `STATUS_SHEET_FOLDER` | Spreadsheet lưu trạng thái chứng từ theo order |
-| `STATUS_SHEET_SUMMARY` | Spreadsheet nghiệp vụ, có nhiều tab như `XNK`, `HẠ RỖNG` |
-| `STATUS_SHEET_NOTI` | Spreadsheet lưu notification |
-| `DATA_COMPLETE` | Folder lưu chứng từ của order đã hoàn thành |
-| `REQUIRED_DOCS` | Danh sách chứng từ bắt buộc |
-| `STAGES` | Các giai đoạn và chứng từ thuộc từng giai đoạn |
-
-`STATUS_SHEET_FOLDER` hiện dùng các cột:
+## 1. Mô hình dữ liệu
 
 ```text
-Order_code | PI | INV | BL | ... | status | date_time
+SOURCE_ROOT_ID (DATA_GOC)
+        |
+        | checkDocumentsAndSaveStatus()
+        v
+STATUS_SHEET_FOLDER (sheet total)
+        |
+        | updateNotifications()
+        v
+STATUS_SHEET_NOTI
 ```
 
-`status = 1` nghĩa là order đủ chứng từ. Các dòng đã `status = 1` được `checkDocumentsAndSaveStatus()` giữ lại kể cả sau khi file được chuyển sang kho lưu trữ.
+`DATA_COMPLETE` là kho lưu trữ các order đã đủ chứng từ. `STATUS_SHEET_SUMMARY` là spreadsheet nghiệp vụ có nhiều tab; luồng chứng từ không tự sửa Summary.
 
-## 2. API router – `Api.js`
+## 2. Cấu hình – `Config.js`
 
-### `doGet(e)`
+- `SOURCE_ROOT_ID`: folder gốc chứa các folder chứng từ.
+- `STATUS_SHEET_FOLDER`: spreadsheet lưu trạng thái chứng từ.
+- `STATUS_SHEET_SUMMARY`: spreadsheet nghiệp vụ nhiều tab.
+- `STATUS_SHEET_NOTI`: spreadsheet lưu thông báo.
+- `DATA_COMPLETE`: folder lưu order hoàn thành.
+- `REQUIRED_DOCS`: danh sách chứng từ bắt buộc.
+- `STAGES`: danh sách chứng từ theo giai đoạn.
 
-Điểm vào cho request GET. Hàm chuyển request cho `handleRequest()`.
-
-### `doPost(e)`
-
-Điểm vào cho request POST. Hàm chuyển request cho `handleRequest()`.
-
-### `handleRequest(e, method)`
-
-Đọc `action`, gọi đúng hàm xử lý và trả JSON. Nếu có `postData.contents` là JSON, action cũng có thể nằm trong body.
-
-Các action hiện có:
-
-```text
-getSheetTotal
-getSheetSummary
-getSheetReturnItem
-getSheetNoti
-getFolderById
-checkDocumentsAndSaveStatus
-updateNotifications
-moveCompletedOrder
-uploadDocument
-getArchivedDocuments
-editSummary
-editReturnItem
-editSummaryAll
-updateAll
-```
-
-### `jsonResponse(data)`
-
-Chuyển object kết quả thành `ContentService` JSON response.
-
-## 3. Đọc Google Sheets – `GetSheet.js`
-
-### `getSheetDataById(sheetId, sheetName)`
-
-Mở spreadsheet theo ID và lấy dữ liệu của tab được truyền vào. Nếu không truyền `sheetName`, hàm lấy tab đầu tiên.
-
-### `getSheetTotal()`
-
-Lấy dữ liệu sheet đầu tiên của `STATUS_SHEET_FOLDER`.
-
-### `getSheetSummary()`
-
-Lấy dữ liệu tab `XNK` trong `STATUS_SHEET_SUMMARY`.
-
-### `getSheetReturnItem()`
-
-Lấy dữ liệu tab `HẠ RỖNG` trong `STATUS_SHEET_SUMMARY`.
-
-### `getSheetNoti()`
-
-Lấy dữ liệu sheet đầu tiên của `STATUS_SHEET_NOTI`.
-
-### `getSheetSell()`
-
-Đọc sheet bán hàng theo `STATUS_SHEET_BAN_HANG`. Hằng số này cần được khai báo trong `Config.js` trước khi sử dụng.
-
-## 4. Đọc Google Drive – `GetFolder.js`
-
-### `getFolderById(folderId)`
-
-Lấy đối tượng Drive Folder theo ID để dùng trong Apps Script nội bộ.
-
-### `getFolderDataById(folderId)`
-
-Trả về thông tin folder, folder con và các file trực tiếp bên trong folder.
-
-### `getFolderRoot()`
-
-Lấy thông tin `SOURCE_ROOT_ID`.
-
-### `getFolderCode()`
-
-Lấy thông tin folder theo `DATA_CODE_ID`. Nếu dùng hàm này, `DATA_CODE_ID` phải tồn tại trong cấu hình.
-
-### `getPIFiles()`
-
-Tìm folder PI trong `SOURCE_ROOT_ID` và trả về danh sách file PI cùng thông tin owner.
-
-### `getArchivedDocuments(orderCode)`
-
-Tìm folder `DATA_COMPLETE/{orderCode}` và trả về URL folder cùng toàn bộ file chứng từ đã lưu trữ.
-
-### `testgetArchivedDocuments()`
-
-Hàm test lấy hồ sơ lưu trữ của order được viết cố định trong code.
-
-## 5. Kiểm tra chứng từ – `CheckDocument.js`
-
-### `checkDocumentsAndSaveStatus()`
-
-Quét các folder chứng từ trong `SOURCE_ROOT_ID`.
-
-Quy trình:
-
-1. Xác định loại chứng từ từ tên folder.
-2. Xác định mã order từ tên file trước dấu `_`.
-3. Lưu URL file vào đúng cột chứng từ.
-4. Nếu đủ `REQUIRED_DOCS`, đặt `status = 1`; ngược lại đặt `status = 0`.
-5. Giữ nguyên các dòng cũ đã `status = 1`.
-6. Ghi lại `STATUS_SHEET_FOLDER`.
-7. Gọi `updateNotifications()`.
-
-Tên file dự kiến:
+Tên file cần có dạng:
 
 ```text
 M028_PI.pdf
@@ -141,11 +34,62 @@ M028_INV.pdf
 M028_BL.pdf
 ```
 
-## 6. Notification – `Notification.js`
+Phần trước dấu `_` là mã order. Folder chứa file quyết định loại chứng từ.
+
+## 3. Đồng bộ DATA_GOC – `UpdateDataGoc.js`
+
+### `updateDataGoc()`
+
+Đây là hàm nên dùng để cập nhật lại dữ liệu chứng từ.
+
+Trình tự:
+
+1. Khóa tiến trình bằng `LockService` để tránh chạy đồng thời.
+2. Gọi `checkDocumentsAndSaveStatus()`.
+3. Hàm này cập nhật `STATUS_SHEET_FOLDER`.
+4. Hàm này gọi tiếp `updateNotifications()` để cập nhật `STATUS_SHEET_NOTI`.
+5. Trả về số order và thời gian cập nhật.
+6. Luôn giải phóng lock trong `finally`.
+
+Hàm không sửa Summary, không move file và không xóa file.
+
+## 4. Kiểm tra chứng từ – `CheckDocument.js`
+
+### `checkDocumentsAndSaveStatus()`
+
+Hàm quét toàn bộ folder con của `SOURCE_ROOT_ID`.
+
+Các bước xử lý:
+
+1. Đọc dữ liệu cũ của sheet total.
+2. Lưu riêng các dòng có `status = 1` vào `completedRows`.
+3. Duyệt từng folder chứng từ.
+4. So sánh tên folder với `REQUIRED_DOCS` để xác định mã chứng từ.
+5. Duyệt file trong folder.
+6. Tìm chuỗi `_PI`, `_INV`, `_BL`... trong tên file.
+7. Lấy phần trước chuỗi đó làm mã order.
+8. Nếu có nhiều file cùng loại, chọn file có `getLastUpdated()` mới nhất.
+9. Ghi URL file vào cột tương ứng.
+10. Nếu đủ mọi mã trong `REQUIRED_DOCS`, ghi `status = 1`; nếu thiếu, ghi `status = 0`.
+11. Ghi lại sheet total.
+12. Ghép lại các dòng `completedRows` để order đã hoàn thành không bị mất.
+13. Gọi `updateNotifications()`.
+
+Sheet total có cấu trúc:
+
+```text
+Order_code | PI | INV | BL | ... | status | date_time
+```
+
+Lưu ý: hàm có thể dùng `clearContents()` rồi ghi lại sheet, nhưng dòng `status = 1` đã được giữ lại trước đó.
+
+## 5. Notification – `Notification.js`
 
 ### `updateNotifications()`
 
-Đọc `STATUS_SHEET_FOLDER` và ghi `STATUS_SHEET_NOTI` với các cột:
+Đọc các cột chứng từ và `status` từ sheet total, sau đó ghi `STATUS_SHEET_NOTI`.
+
+Các cột notification:
 
 ```text
 name | order_code | type | mss_docs | status | update_by | date
@@ -153,32 +97,29 @@ name | order_code | type | mss_docs | status | update_by | date
 
 Logic:
 
-- `status = 1`: tạo notification hoàn thành.
-- Nếu giai đoạn sau đã có chứng từ nhưng giai đoạn trước thiếu: tạo notification thiếu chứng từ.
-- Notification không đổi: giữ `status` và `date` cũ.
-- Notification đổi: đặt lại `status = 0` và cập nhật `date`.
+- `status = 1`: tạo thông báo `HOAN_THANH`.
+- `status = 0`: duyệt `STAGES` để tìm chứng từ thiếu.
+- Chỉ thông báo giai đoạn đang thiếu khi đã có ít nhất một chứng từ ở giai đoạn sau.
+- Nội dung không đổi: giữ trạng thái đọc và ngày cũ.
+- Nội dung thay đổi: đặt `status = 0`, cập nhật ngày mới.
 
-## 7. Upload chứng từ – `UploadDocument.js`
+## 6. Upload – `UploadDocument.js`
 
 ### `uploadDocument(e)`
 
-Nhận `orderCode`, `documentCode`, `fileName`, `fileData` Base64.
+Nhận `orderCode`, `documentCode`, `fileName`, `fileData` Base64 và hỗ trợ mọi loại file.
 
-Hàm chỉ nhận PDF, tự đổi tên theo format:
+Trình tự:
 
-```text
-ORDER_CODE_DOCUMENT_CODE.pdf
-```
-
-Ví dụ:
-
-```text
-M028_INV.pdf
-```
-
-File được lưu vào folder chứng từ tương ứng trong `SOURCE_ROOT_ID`. File cùng tên cũ được đưa vào thùng rác trước khi tạo file mới để chỉ còn một file hiện hành.
-
-Sau khi upload, hàm gọi lại `checkDocumentsAndSaveStatus()` để cập nhật status và notification.
+1. Đọc dữ liệu từ form hoặc JSON body.
+2. Kiểm tra mã order, mã chứng từ và dữ liệu file.
+3. Đọc phần mở rộng và MIME type của file gốc.
+4. Tìm folder chứng từ tương ứng trong `SOURCE_ROOT_ID`.
+5. Đổi tên file thành `ORDER_CODE_DOCUMENT_CODE.đuôi_gốc`.
+6. Tìm số phiên bản lớn nhất của order và loại chứng từ.
+7. Đổi tên file thành `ORDER_CODE_DOCUMENT_CODE_N.ext`.
+8. Tạo file mới trong folder đúng; không xóa file cũ.
+9. Gọi `checkDocumentsAndSaveStatus()`.
 
 Request mẫu:
 
@@ -192,36 +133,82 @@ Request mẫu:
 }
 ```
 
-## 8. Lưu trữ order – `MoveComplete.js`
+## 7. Lưu trữ – `MoveComplete.js`
 
 ### `moveCompletedOrder(orderCode)`
 
-Đọc `status` của order trong `STATUS_SHEET_FOLDER`.
+1. Đọc order trong sheet total.
+2. Kiểm tra `status`.
+3. Nếu khác `1`, không làm gì.
+4. Nếu bằng `1`, tạo/lấy folder `DATA_COMPLETE/orderCode`.
+5. Tìm file bắt đầu bằng `orderCode + '_'` trong các folder chứng từ.
+6. Dùng `file.moveTo()` để chuyển trực tiếp file.
 
-- Nếu `status != 1`: không di chuyển.
-- Nếu `status = 1`: tìm tất cả file order trong các folder chứng từ.
-- Dùng `file.moveTo()` để chuyển file vào `DATA_COMPLETE/{orderCode}`.
-- Không copy file và không tạo version mới.
+Hàm không xóa dòng sheet total và không tạo bản sao file.
 
 ### `testMoveCompletedOrder()`
 
-Hàm test gọi `moveCompletedOrder()` với order cố định trong code.
+Hàm test gọi `moveCompletedOrder()` với mã order cố định trong code.
 
-## 9. Sửa dữ liệu Summary
+## 8. Hồ sơ lưu trữ – `GetFolder.js`
 
-### `editSummary(e)` – `EditSummary.js`
+### `getFolderById(folderId)`
 
-Sửa hoặc thêm dữ liệu trong tab `XNK`, tìm dòng theo cột `Số HĐ` và `orderCode`.
+Trả về đối tượng Drive Folder theo ID để dùng nội bộ.
 
-### `editReturnItem(e)` – `EditReturnItem.js`
+### `getFolderDataById(folderId)`
 
-Sửa hoặc thêm dữ liệu trong tab `HẠ RỖNG`, tìm dòng theo cột `Số HĐ`.
+Trả về tên, URL, folder con và file trực tiếp trong folder.
 
-### `editSummaryAll(e)` – `EditSummaryAll.js`
+### `getFolderRoot()` / `getFolderCode()`
 
-Thêm dòng mới vào bất kỳ tab nào trong `STATUS_SHEET_SUMMARY`. Không dùng khóa và không tìm dòng cũ.
+Lấy thông tin folder gốc hoặc folder code theo cấu hình.
 
-Request mẫu:
+### `getPIFiles()`
+
+Tìm folder PI và trả về danh sách file PI.
+
+### `getArchivedDocuments(orderCode)`
+
+Mở `DATA_COMPLETE/orderCode`, trả về `folderUrl` và danh sách toàn bộ file lưu trữ để UI hiển thị tab kho.
+
+## 9. Đọc Sheet – `GetSheet.js`
+
+### `getSheetDataById(sheetId, sheetName)`
+
+Đọc spreadsheet theo ID. Có `sheetName` thì lấy đúng tab; không có thì lấy tab đầu tiên.
+
+### `getSheetTotal()`
+
+Đọc sheet total của `STATUS_SHEET_FOLDER`.
+
+### `getSheetSummary()`
+
+Đọc tab `XNK` của `STATUS_SHEET_SUMMARY`.
+
+### `getSheetReturnItem()`
+
+Đọc tab hàng trả/hạ rỗng nếu tồn tại.
+
+### `getSheetNoti()`
+
+Đọc sheet notification.
+
+## 10. Sửa Summary
+
+### `editSummary(e)`
+
+Sửa hoặc thêm dữ liệu trong tab `XNK` theo order và các cột được gửi.
+
+### `editReturnItem(e)`
+
+Sửa hoặc thêm dữ liệu trong tab hàng trả/hạ rỗng.
+
+### `editSummaryAll(e)`
+
+Thêm dòng mới vào tab được truyền bằng `sheetName`. Không tìm dòng cũ và không dùng khóa.
+
+Ví dụ:
 
 ```json
 {
@@ -230,56 +217,75 @@ Request mẫu:
   "data": {
     "Mã đơn hàng": "M028",
     "Mã nhà cung cấp": "NCC001",
-    "Ngày PI": "2026-08-28",
     "Trạng thái": "Mới"
   }
 }
 ```
 
-`data` cũng có thể là mảng nhiều dòng. Tên key trong JSON được đối chiếu với tên header trong sheet; key mới sẽ tạo thêm cột.
+## 11. API – `Api.js`
 
-## 10. Cập nhật toàn bộ – `UpdateAll.js`
+`doGet(e)` nhận request GET. `doPost(e)` nhận request POST. `handleRequest()` đọc `action`, gọi hàm tương ứng và trả JSON bằng `jsonResponse()`.
 
-### `updateAll()`
+Các action chính:
 
-Thực hiện đồng bộ lại toàn bộ dữ liệu đang sử dụng:
+```text
+getSheetTotal
+getSheetSummary
+getSheetReturnItem
+getSheetNoti
+getFolderById
+getArchivedDocuments
+checkDocumentsAndSaveStatus
+updateDataGoc
+updateNotifications
+uploadDocument
+moveCompletedOrder
+editSummary
+editReturnItem
+editSummaryAll
+updateAll
+```
 
-1. Gọi `checkDocumentsAndSaveStatus()`.
-2. Cập nhật notification.
-3. Kiểm tra tab `XNK` trong `STATUS_SHEET_SUMMARY`.
-4. Không di chuyển file và không xóa dữ liệu kho lưu trữ.
+Ví dụ đồng bộ toàn bộ DATA_GOC:
 
-Có sử dụng `LockService` để tránh hai tiến trình cập nhật đồng thời.
+```text
+GET {BASE_URL}?action=updateDataGoc
+```
 
-## 11. Luồng Frontend đề xuất
+Ví dụ lấy hồ sơ lưu trữ:
 
-### Khi mở danh sách order
+```text
+GET {BASE_URL}?action=getArchivedDocuments&orderCode=M028
+```
+
+## 12. Luồng Frontend đề xuất
+
+Khi mở danh sách:
 
 1. Gọi `getSheetTotal`.
 2. Gọi `getSheetSummary`.
 3. Gọi `getSheetNoti`.
-4. Hiển thị URL chứng từ; ô rỗng là chứng từ thiếu.
 
-### Khi upload chứng từ
+Khi upload chứng từ:
 
-1. Người dùng chọn file PDF.
-2. Frontend chuyển file thành Base64.
-3. Gọi `uploadDocument`.
-4. Gọi lại `getSheetTotal` và `getSheetNoti`.
+1. Người dùng click chứng từ thiếu.
+2. Chọn file chứng từ bất kỳ.
+3. Chuyển file thành Base64.
+4. Gọi `uploadDocument`.
+5. Gọi lại `getSheetTotal` và `getSheetNoti`.
 
-### Khi lưu trữ order
+Khi lưu trữ:
 
-1. Chỉ hiển thị nút lưu trữ nếu `status = 1`.
+1. Chỉ cho phép khi `status = 1`.
 2. Gọi `moveCompletedOrder`.
 3. Gọi `getArchivedDocuments`.
-4. Hiển thị `folderUrl` và danh sách file trong kho.
+4. Hiển thị `folderUrl` và danh sách `files`.
 
-## 12. Kiểm tra trước khi deploy
+## 13. Lưu ý vận hành
 
-- Tất cả ID trong `Config.js` phải đúng.
-- Web App chọn `Execute as: Me`.
-- Quyền truy cập phải cho phép Backend/Frontend gọi Web App.
-- Các folder chứng từ phải nằm trực tiếp dưới `SOURCE_ROOT_ID`.
-- Tên file phải bắt đầu bằng `ORDER_CODE_`.
-- Tên tab phải đúng tuyệt đối, ví dụ `XNK` hoặc `HẠ RỖNG`.
-- Khi test hàm có tác động ghi dữ liệu, nên tạo hàm test riêng và dùng mã order thử nghiệm.
+- Không chạy `moveCompletedOrder()` mà không truyền mã order.
+- Tên tab phải đúng tuyệt đối.
+- Folder chứng từ phải nằm trực tiếp dưới `SOURCE_ROOT_ID`.
+- File upload phải có đuôi `.pdf`.
+- Cấp quyền Google Drive và Google Sheets cho Web App.
+- Dùng `updateDataGoc()` khi cần đồng bộ lại toàn bộ DATA_GOC, total và notification.

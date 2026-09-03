@@ -1,6 +1,6 @@
 /**
- * Upload một chứng từ PDF vào đúng folder chứng từ.
- * Tên file sau khi xử lý: ORDER_CODE_DOCUMENT_CODE.pdf
+ * Upload một file chứng từ bất kỳ vào đúng folder chứng từ.
+ * Tên file sau khi xử lý: ORDER_CODE_DOCUMENT_CODE.đuôi_gốc
  *
  * Tham số:
  * - orderCode hoặc order_code
@@ -34,10 +34,8 @@ function uploadDocument(e) {
     throw new Error('Loại chứng từ không hợp lệ: ' + documentCode);
   }
 
-  const extension = originalName.toLowerCase().match(/\.([a-z0-9]+)$/);
-  if (!extension || extension[1] !== 'pdf') {
-    throw new Error('Chỉ được upload file PDF');
-  }
+  const extensionMatch = originalName.match(/(\.[^./\\]+)$/);
+  const extension = extensionMatch ? extensionMatch[1].toLowerCase() : '';
 
   const sourceRoot = DriveApp.getFolderById(SOURCE_ROOT_ID);
   const documentFolders = sourceRoot.getFolders();
@@ -56,21 +54,29 @@ function uploadDocument(e) {
     throw new Error('Không tìm thấy folder chứng từ: ' + documentCode);
   }
 
-  const newName = orderCode + '_' + documentCode + '.pdf';
+  const versionPrefix = orderCode + '_' + documentCode + '_';
+  const versionPrefixUpper = versionPrefix.toUpperCase();
+  let nextVersion = 1;
+  const existingFiles = targetFolder.getFiles();
+
+  while (existingFiles.hasNext()) {
+    const existingFileName = existingFiles.next().getName();
+    const existingFileNameUpper = existingFileName.toUpperCase();
+    if (existingFileNameUpper.indexOf(versionPrefixUpper) !== 0) continue;
+
+    const versionText = existingFileName.substring(versionPrefix.length)
+      .replace(/\.[^./\\]+$/, '');
+    const version = Number(versionText);
+    if (!isNaN(version) && version >= nextVersion) nextVersion = version + 1;
+  }
+
+  const newName = versionPrefix + nextVersion + extension;
   const cleanBase64 = fileData.replace(/^data:.*?;base64,/, '');
   const blob = Utilities.newBlob(
     Utilities.base64Decode(cleanBase64),
-    MimeType.PDF,
+    params.mimeType || params.mime_type || 'application/octet-stream',
     newName
   );
-
-  // Chỉ giữ một file hiện hành cho mỗi order và loại chứng từ.
-  const oldFiles = targetFolder.getFilesByName(newName);
-  let removedOldFiles = 0;
-  while (oldFiles.hasNext()) {
-    oldFiles.next().setTrashed(true);
-    removedOldFiles++;
-  }
 
   const file = targetFolder.createFile(blob);
 
@@ -86,7 +92,7 @@ function uploadDocument(e) {
     fileUrl: file.getUrl(),
     targetFolderId: targetFolder.getId(),
     targetFolderUrl: targetFolder.getUrl(),
-    removedOldFiles: removedOldFiles,
+    version: nextVersion,
     statusResult: statusResult
   };
 }
