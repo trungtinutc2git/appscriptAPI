@@ -62,8 +62,13 @@ const STAGES = [
   {
     key: 'GIAI_DOAN_1',
     stage: 1,
+    // Giai doan 1 - len don mua: PI, PKL, INV
     label: 'Lên đơn hàng',
-    docs: ['PI']
+    docs: [
+      'PI',
+      'PKL',
+      'INV'
+    ]
   },
 
   {
@@ -71,8 +76,6 @@ const STAGES = [
     stage: 2,
     label: 'Đang vận chuyển biển',
     docs: [
-      'INV',
-      'PKL',
       'BL',
       'CO',
       'HC'

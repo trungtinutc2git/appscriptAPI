@@ -110,6 +110,7 @@ function uploadDocument(e) {
 
   // Cập nhật lại status và notification sau khi upload thành công.
   const statusResult = checkDocumentsAndSaveStatus();
+  const notificationResult = updateNotifications(orderCode);
 
   return {
     success: true,
@@ -121,6 +122,9 @@ function uploadDocument(e) {
     targetFolderId: targetFolder.getId(),
     targetFolderUrl: targetFolder.getUrl(),
     version: nextVersion,
-    statusResult: statusResult
+    statusResult: statusResult,
+    notificationUpdated: true,
+    notificationReset: true,
+    notificationResult: notificationResult
   };
 }

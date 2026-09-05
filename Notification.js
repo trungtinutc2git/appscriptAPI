@@ -2,7 +2,8 @@
  * Cập nhật STATUS_SHEET_NOTI từ STATUS_SHEET_FOLDER.
  * Giữ logic thông báo chứng từ thiếu theo từng giai đoạn.
  */
-function updateNotifications() {
+function updateNotifications(forceOrderCode) {
+  const forcedCode = String(forceOrderCode || '').trim().toUpperCase();
   const statusSheet = SpreadsheetApp.openById(STATUS_SHEET_FOLDER).getSheets()[0];
   const notificationSheet = SpreadsheetApp.openById(STATUS_SHEET_NOTI).getSheets()[0];
   const statusValues = statusSheet.getDataRange().getValues();
@@ -83,9 +84,10 @@ function updateNotifications() {
         });
 
         if (missing.length && laterDocumentExists) {
-          name = 'BO SUNG CHUNG TU';
-          type = 'THIEU_CHUNG_TU';
+          name = 'DON VUOT LO TRINH - GIAI DOAN ' + stage.stage;
+          type = 'VUOT_LO_TRINH';
           missingDocs = missing.join(', ');
+          updateBy = stage.label || ('GIAI_DOAN_' + stage.stage);
           break;
         }
       }
@@ -104,7 +106,7 @@ function updateNotifications() {
         ].join('|')
       : '';
     const newContent = [name, type, missingDocs, updateBy].join('|');
-    const changed = !oldRow || oldContent !== newContent;
+    const changed = !oldRow || oldContent !== newContent || forcedCode === orderCode;
 
     output.push([
       name,
@@ -127,5 +129,49 @@ function updateNotifications() {
     success: true,
     totalNotifications: notificationCount,
     updatedAt: new Date()
+  };
+}
+
+
+/** Đánh dấu toàn bộ notification hiện có là đã xem. */
+function markNotificationRead() {
+  const sheet = SpreadsheetApp
+    .openById(STATUS_SHEET_NOTI)
+    .getSheets()[0];
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length <= 1) {
+    return {
+      success: true,
+      updated: false,
+      updatedRows: 0,
+      message: 'Chưa có notification'
+    };
+  }
+
+  const headers = values[0].map(function(header) {
+    return String(header).trim().toLowerCase();
+  });
+  const statusIndex = headers.indexOf('status');
+
+  if (statusIndex === -1) {
+    throw new Error('STATUS_SHEET_NOTI phải có cột status');
+  }
+
+  let updatedRows = 0;
+  for (let i = 1; i < values.length; i++) {
+    if (Number(values[i][statusIndex]) !== 1) {
+      values[i][statusIndex] = 1;
+      updatedRows++;
+    }
+  }
+
+  sheet.getRange(1, 1, values.length, values[0].length).setValues(values);
+
+  return {
+    success: true,
+    updated: true,
+    updatedRows: updatedRows,
+    status: 1
   };
 }

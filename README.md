@@ -99,7 +99,8 @@ Logic:
 
 - `status = 1`: tạo thông báo `HOAN_THANH`.
 - `status = 0`: duyệt `STAGES` để tìm chứng từ thiếu.
-- Chỉ thông báo giai đoạn đang thiếu khi đã có ít nhất một chứng từ ở giai đoạn sau.
+- Nếu đã có chứng từ ở giai đoạn sau nhưng giai đoạn trước còn thiếu, tạo `type = VUOT_LO_TRINH` và `name = DON VUOT LO TRINH`.
+- Danh sách chứng từ còn thiếu được ghi trong `mss_docs`.
 - Nội dung không đổi: giữ trạng thái đọc và ngày cũ.
 - Nội dung thay đổi: đặt `status = 0`, cập nhật ngày mới.
 

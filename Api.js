@@ -101,6 +101,14 @@ function handleRequest(e, method) {
         result = updateNotifications();
         break;
 
+      case 'markNotificationRead':
+        result = markNotificationRead();
+        break;
+
+      case 'markAllNotificationsRead':
+        result = markNotificationRead();
+        break;
+
       case 'moveCompletedOrder':
         result = moveCompletedOrder(e.parameter.orderCode || e.parameter.order_code);
         break;
