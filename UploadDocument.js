@@ -20,9 +20,13 @@ function uploadDocument(e) {
   const orderCode = String(params.orderCode || params.order_code || '')
     .trim()
     .toUpperCase();
-  const documentCode = String(params.documentCode || params.document_code || '')
+  const documentCodeInput = String(params.documentCode || params.document_code || '')
     .trim()
     .toUpperCase();
+  const documentCode = documentCodeInput
+    .replace(/C\/O/g, 'CO')
+    .replace(/^\s*\d+\s*[.)-]\s*/, '')
+    .trim();
   const originalName = String(params.fileName || params.file_name || '').trim();
   const fileData = String(params.fileData || params.file_data || '').trim();
 
@@ -40,15 +44,39 @@ function uploadDocument(e) {
   const sourceRoot = DriveApp.getFolderById(SOURCE_ROOT_ID);
   const documentFolders = sourceRoot.getFolders();
   let targetFolder = null;
+  let fallbackFolder = null;
+  const fullFolderInput = documentCodeInput.replace(/C\/O/g, 'CO').trim();
 
   while (documentFolders.hasNext()) {
     const folder = documentFolders.next();
-    const folderName = folder.getName().trim().toUpperCase();
-    if (folderName.indexOf(documentCode) !== -1) {
+    const fullFolderName = folder.getName().trim().toUpperCase().replace(/C\/O/g, 'CO');
+
+    // Nếu FE gửi đầy đủ tên folder, ví dụ "01. PI", ưu tiên so sánh nguyên tên.
+    if (fullFolderName === fullFolderInput) {
       targetFolder = folder;
       break;
     }
+
+    const folderName = fullFolderName
+      .replace(/^\s*\d+\s*[.)-]\s*/, '')
+      .trim();
+
+    // Ưu tiên tên đầy đủ: "05. CO" chỉ khớp mã CO.
+    if (folderName === documentCode) {
+      targetFolder = folder;
+      break;
+    }
+
+    // Cho phép các folder có mô tả sau mã, ví dụ "01. PI HỢP ĐỒNG MUA".
+    if (!fallbackFolder && (
+      folderName.indexOf(documentCode + ' ') === 0 ||
+      folderName.indexOf(documentCode + '_') === 0
+    )) {
+      fallbackFolder = folder;
+    }
   }
+
+  if (!targetFolder) targetFolder = fallbackFolder;
 
   if (!targetFolder) {
     throw new Error('Không tìm thấy folder chứng từ: ' + documentCode);
