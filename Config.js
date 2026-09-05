@@ -26,7 +26,6 @@ const REQUIRED_DOCS = [
   'PI',
   'INV',
   'BL',
-  'AN',
   'PKL',
   'CO',
   'HC',
@@ -85,8 +84,7 @@ const STAGES = [
     stage: 3,
     label: 'Đã đến cảng',
     docs: [
-      'DON_KD',
-      'AN'
+      'DON_KD'
     ]
   },
 
