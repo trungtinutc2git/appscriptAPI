@@ -1,178 +1,30 @@
-function doGet(e) {
-  return handleRequest(e, 'GET');
-}
+function doGet(e) { return handleRequest(e); }
+function doPost(e) { return handleRequest(e); }
 
-
-function doPost(e) {
-  return handleRequest(e, 'POST');
-}
-
-
-/************************************************************
- * API ROUTER
- ************************************************************/
-
-function handleRequest(e, method) {
-
+function handleRequest(e) {
   try {
-
-    let body = {};
-    if (e && e.postData && e.postData.contents) {
-      try {
-        body = JSON.parse(e.postData.contents);
-      } catch (error) {
-        body = {};
-      }
-    }
-
-    const action =
-      e &&
-        e.parameter &&
-        e.parameter.action
-        ? String(e.parameter.action).trim()
-        : body.action
-          ? String(body.action).trim()
-          : '';
-
-
-    if (!action) {
-
-      return jsonResponse({
-        success: false,
-        message: 'Thiếu action'
-      });
-
-    }
-
-
+    const p = getRequestParams(e);
+    const action = String(p.action || (p.orderCode || p.order_code ? 'getArchivedDocuments' : '')).trim();
     let result;
-
-
-    switch (action) {
-
-      // =========================
-      // SHEET
-      // =========================
-
-      case 'getSheetTotal':
-        result = getSheetTotal();
-        break;
-
-
-      case 'getSheetSummary':
-        result = getSheetSummary();
-        break;
-
-      case 'getSheetReturnItem':
-        result = getSheetReturnItem();
-        break;
-
-
-      case 'getSheetNoti':
-        result = getSheetNoti();
-        break;
-
-      case 'editSummary':
-        result = editSummary(e);
-        break;
-
-      case 'editReturnItem':
-        result = editReturnItem(e);
-        break;
-
-
-      // =========================
-      // FOLDER
-      // =========================
-
-      case 'getFolderById':
-        result = getFolderDataById(e.parameter.folderId || e.parameter.id);
-        break;
-
-      case 'checkDocumentsAndSaveStatus':
-        result = checkDocumentsAndSaveStatus();
-        break;
-
-      case 'updateDataGoc':
-        result = updateDataGoc();
-        break;
-
-      case 'updateNotifications':
-        result = updateNotifications();
-        break;
-
-      case 'markNotificationRead':
-        result = markNotificationRead();
-        break;
-
-      case 'markAllNotificationsRead':
-        result = markNotificationRead();
-        break;
-
-      case 'moveCompletedOrder':
-        result = moveCompletedOrder(e.parameter.orderCode || e.parameter.order_code);
-        break;
-
-      case 'testMoveCompletedOrder':
-        result = testMoveCompletedOrder();
-        break;
-
-      case 'uploadDocument':
-        result = uploadDocument(e);
-        break;
-
-
-      case 'getArchivedDocuments':
-        result = getArchivedDocuments(
-          e.parameter.orderCode || e.parameter.order_code
-        );
-        break;
-
-      case 'testgetArchivedDocuments':
-        result = testMoveCompletedOrder();
-        break;
-
-      default:
-
-        return jsonResponse({
-          success: false,
-          message: 'Action không tồn tại: ' + action
-        });
-
-    }
-
-
+    if (action === 'uploadDocument') result = uploadDocument(p);
+    else if (action === 'moveCompletedOrder') result = moveCompletedOrder(p.orderCode);
+    else if (action === 'getArchivedDocuments') result = getArchivedDocuments(p.orderCode);
+    else throw apiError('ACTION_NOT_FOUND', 'Action không được hỗ trợ', { action: action });
     return jsonResponse(result);
-
-
   } catch (error) {
-
-    return jsonResponse({
-      success: false,
-      message: error.message,
-      stack: error.stack || ''
-    });
-
+    return jsonResponse({ success: false, code: error.code || 'INTERNAL_ERROR', message: error.message || String(error), detail: error.detail || {} });
   }
-
 }
 
-
-/************************************************************
- * JSON RESPONSE
- ************************************************************/
-
-function jsonResponse(data) {
-
-  return ContentService
-    .createTextOutput(
-      JSON.stringify(data)
-    )
-    .setMimeType(
-      ContentService.MimeType.JSON
-    );
-
+function getRequestParams(e) {
+  const p = {};
+  if (e && e.parameter) Object.keys(e.parameter).forEach(function(k) { p[k] = e.parameter[k]; });
+  if (e && e.postData && e.postData.contents) {
+    try { const body = JSON.parse(e.postData.contents); if (body) Object.keys(body).forEach(function(k) { p[k] = body[k]; }); } catch (ignore) {}
+  }
+  if (e && !e.parameter && !e.postData && typeof e === 'object') Object.keys(e).forEach(function(k) { p[k] = e[k]; });
+  return p;
 }
 
-
-
+function apiError(code, message, detail) { const e = new Error(message); e.code = code; e.detail = detail || {}; return e; }
+function jsonResponse(data) { return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON); }

@@ -1,133 +1,20 @@
-/************************************************************
- * CONFIG
- ************************************************************/
-
-const SOURCE_ROOT_ID =  '1crv9Z_mDqENNymY446Sv9i1shGZHoqDz';
-
-
-const STATUS_SHEET_FOLDER =  '1TXXY0_Al3vBBFEs8F-kicB-whu89XB8R';
-
-const STATUS_SHEET_SUMMARY =
-'1e1YWtGJV4EefEdohwKQxONGIcLDnFObqDgzbzvBGA5o';
-
-
-
-const STATUS_SHEET_NOTI =  '1zKVL94c3vXBfFQ2HWyzDIYdj2h2Qd5qfV9-sElM23m4';
-
+const SOURCE_ROOT_ID = '1crv9Z_mDqENNymY446Sv9i1shGZHoqDz';
 const DATA_COMPLETE = '1fyhVYmOiJQO62YNtBXGfkQXLs8loleg7';
-
-
-
-/************************************************************
- * REQUIRED DOCUMENTS
- ************************************************************/
-
-const REQUIRED_DOCS = [
-  'PI',
-  'INV',
-  'BL',
-  'PKL',
-  'CO',
-  'HC',
-  'DON_KD',
-  'TK',
-  'BB_LM',
-  'PHI_TK',
-  'THUE_NK',
-  '15B',
-  'QDTQ',
-  'MV',
-  'TRA_CONG'
-];
-
-
-/**
- * Sắp xếp để PHI_TK được kiểm tra
- * trước TK.
- */
-const SORTED_DOCS = [
-  ...REQUIRED_DOCS
-].sort(function(a, b) {
-  return String(b).length -
-         String(a).length;
-});
-
-
-/************************************************************
- * XNK STAGES
- ************************************************************/
-
-const STAGES = [
-
-  {
-    key: 'GIAI_DOAN_1',
-    stage: 1,
-    // Giai doan 1 - len don mua: PI, PKL, INV
-    label: 'Lên đơn hàng',
-    docs: [
-      'PI',
-      'PKL',
-      'INV'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_2',
-    stage: 2,
-    label: 'Đang vận chuyển biển',
-    docs: [
-      'BL',
-      'CO',
-      'HC'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_3',
-    stage: 3,
-    label: 'Đã đến cảng',
-    docs: [
-      'DON_KD'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_4',
-    stage: 4,
-    label: 'Nộp tờ khai',
-    docs: [
-      'BB_LM',
-      'PHI_TK',
-      'THUE_NK'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_5',
-    stage: 5,
-    label: 'Mẫu 15B',
-    docs: [
-      '15B'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_6',
-    stage: 6,
-    label: 'Thông quan',
-    docs: [
-      'QDTQ',
-      'MV'
-    ]
-  },
-
-  {
-    key: 'GIAI_DOAN_7',
-    stage: 7,
-    label: 'Giao hàng thành công',
-    docs: [
-      'TRA_CONG'
-    ]
-  }
-
-];
+const REQUIRED_DOCS = ['PI','INV','PKL','BL','CO','HC','DON_KD','BB_LM','PHI_TK','THUE_NK','TK','15B','QDTQ','MV','TRA_CONG'];
+const DOCUMENT_FOLDER_MAP = {
+  PI: '01. PI Hợp đồng mua',
+  INV: '02. INV Hóa đơn',
+  BL: '03. BL Vận đơn',
+  PKL: '04. PKL Đóng gói',
+  CO: '05. CO Giấy chứng nhận xuất xứ',
+  HC: '06. HC Giấy kiểm dịch y tế',
+  DON_KD: '07. DON_KD Đơn kiểm dịch động vật',
+  TK: '11. TK Tờ khai',
+  BB_LM: '12. BB_LM Biên bản lấy mẫu',
+  PHI_TK: '14. PHI_TK Phí tờ khai',
+  THUE_NK: '15. THUE_NK Nộp thuế nhập khẩu',
+  '15B': '17. 15B Kết quả kiểm dịch mẫu 15B',
+  QDTQ: '18. QDTQ Quyết định thông quan',
+  MV: '19. MV Mã vạch',
+  TRA_CONG: '20. TRA_CONG Trả công rỗng cho cảng'
+};
