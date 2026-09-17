@@ -4,6 +4,7 @@ function uploadDocument(params) {
   const inputCode = String(params.documentCode || params.document_code || '').trim().toUpperCase();
   const fileName = String(params.fileName || params.file_name || '').trim();
   const fileData = String(params.fileData || params.file_data || '').trim();
+  const mimeType = String(params.mimeType || params.mime_type || '').trim().toLowerCase();
   if (!orderCode) throw apiError('MISSING_ORDER_CODE', 'Thiếu orderCode');
   if (!inputCode) throw apiError('MISSING_DOCUMENT_CODE', 'Thiếu documentCode', { orderCode: orderCode });
   const documentCode = resolveDocumentCode(inputCode);
@@ -11,6 +12,7 @@ function uploadDocument(params) {
   if (!fileName) throw apiError('MISSING_FILE_NAME', 'Thiếu fileName', { orderCode: orderCode, documentCode: documentCode });
   if (!fileData) throw apiError('MISSING_FILE_DATA', 'Thiếu fileData', { orderCode: orderCode, documentCode: documentCode });
   if (!/\.pdf$/i.test(fileName)) throw apiError('INVALID_FILE_TYPE', 'Chỉ chấp nhận file PDF', { orderCode: orderCode, documentCode: documentCode });
+  if (mimeType && mimeType !== 'application/pdf') throw apiError('INVALID_FILE_TYPE', 'Chỉ chấp nhận MIME type application/pdf', { orderCode: orderCode, documentCode: documentCode, mimeType: mimeType });
   let bytes;
   try {
     const base64 = fileData.replace(/^data:[^;]+;base64,/i, '').replace(/\s/g, '');
@@ -25,7 +27,7 @@ function uploadDocument(params) {
   try {
     const old = folder.getFilesByName(newName);
     while (old.hasNext()) old.next().setTrashed(true);
-    const file = folder.createFile(Utilities.newBlob(bytes, 'application/pdf', newName));
+    const file = folder.createFile(Utilities.newBlob(bytes, mimeType || 'application/pdf', newName));
     return { success: true, orderCode: orderCode, documentCode: documentCode, fileId: file.getId(), fileName: file.getName(), fileUrl: file.getUrl(), targetFolderId: folder.getId(), targetFolderUrl: folder.getUrl() };
   } catch (error) { throw apiError('DRIVE_UPLOAD_FAILED', 'Không thể upload file lên Google Drive', { orderCode: orderCode, documentCode: documentCode, reason: error.message }); }
 }
