@@ -39,7 +39,7 @@ function routeRequest(params) {
     let result;
 
     if (action === 'healthCheck') result = healthCheck();
-    else    if (action === 'uploadDocument') result = uploadDocument(params);
+    else if (action === 'uploadDocument') result = uploadDocument(params);
     else if (action === 'moveCompletedOrder') result = moveCompletedOrder(params.orderCode || params.order_code);
     else if (action === 'getArchivedDocuments') result = getArchivedDocuments(params.orderCode || params.order_code);
     else throw apiError('ACTION_NOT_FOUND', 'Action không được hỗ trợ', { action: action });

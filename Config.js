@@ -1,11 +1,11 @@
-const SOURCE_ROOT_ID = '1crv9Z_mDqENNymY446Sv9i1shGZHoqDz';
-const DATA_COMPLETE = '1fyhVYmOiJQO62YNtBXGfkQXLs8loleg7';
+const SOURCE_ROOT_ID = '1quuCON2ccTn6x-IEUKiAQFw3lUnBe6HE';
+const DATA_COMPLETE = '137kRVoYOyOdriTqQOwh-VQgqgjrK0G_A';
 const REQUIRED_DOCS = ['PI','INV','PKL','BL','CO','HC','DON_KD','BB_LM','PHI_TK','THUE_NK','TK','15B','QDTQ','MV','TRA_CONG'];
 const DOCUMENT_FOLDER_MAP = {
   PI: '01. PI Hợp đồng mua',
   INV: '02. INV Hóa đơn',
   BL: '03. BL Vận đơn',
-  PKL: '04. PKL Đóng gói',
+  PKL: '04. PKL Đóng gói',  
   CO: '05. CO Giấy chứng nhận xuất xứ',
   HC: '06. HC Giấy kiểm dịch y tế',
   DON_KD: '07. DON_KD Đơn kiểm dịch động vật',
